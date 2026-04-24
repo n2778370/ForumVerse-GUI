@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>FreeForums Simulado - Turbo</title>
+<style>
+body { margin:0; font-family:Arial,sans-serif; background:#f5f5f5; }
+#topbar { background:#222; color:white; padding:10px 20px; display:flex; justify-content:space-between; align-items:center; }
+#topbar span { font-weight:bold; }
+#topbar button { padding:5px 10px; margin-left:10px; cursor:pointer; border:none; border-radius:5px; background:#ff6600; color:white; }
+#container { max-width:1000px; margin:20px auto; background:white; padding:20px; border-radius:10px; box-shadow:0 0 10px rgba(0,0,0,0.2); }
+.category, .thread, .post, .game { border:1px solid #ddd; padding:10px; margin-bottom:10px; border-radius:5px; background:#fff; }
+input, textarea, select { width:100%; padding:8px; margin:5px 0; border-radius:5px; border:1px solid #ccc; box-sizing:border-box; }
+button.actionBtn { background:#28a745; color:white; font-weight:bold; border:none; padding:6px 12px; border-radius:5px; cursor:pointer; margin-top:5px; }
+button.editBtn { background:#007bff; color:white; border:none; padding:5px 8px; border-radius:3px; cursor:pointer; margin-left:5px; }
+button.deleteBtn { background:#dc3545; color:white; border:none; padding:5px 8px; border-radius:3px; cursor:pointer; margin-left:5px; }
+h2,h3 { margin-top:0; }
+#loginBox, #profileBox, #newThreadBox, #newPostBox, #forumView, #gamesView { margin-bottom:20px; padding:10px; border:1px solid #ccc; border-radius:5px; background:#fafafa; }
+.tabBtn { margin-right:5px; padding:5px 10px; cursor:pointer; border:none; border-radius:5px; background:#007bff; color:white; }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <span id="welcomeText">Bem-vindo, visitante!</span>
+  <div>
+    <button id="loginBtn" onclick="showLoginBox()">Login</button>
+    <button id="profileBtn" onclick="showProfileBox()" style="display:none;">Perfil</button>
+    <button id="logoutBtn" onclick="logout()" style="display:none;">Sair</button>
+  </div>
+</div>
+
+<div id="container">
+  <!-- Abas -->
+  <div>
+    <button class="tabBtn" onclick="showForum()">Fórum</button>
+    <button class="tabBtn" onclick="showGames()">Mini-jogos</button>
+  </div>
+
+  <!-- LOGIN -->
+  <div id="loginBox">
+    <h2>Login Simulado</h2>
+    <input type="text" id="username" placeholder="Username (obrigatório)">
+    <input type="email" id="email" placeholder="Email (opcional)">
+    <input type="password" id="password" placeholder="Senha (qualquer)">
+    <button onclick="login()">Entrar</button>
+    <p id="loginMsg"></p>
+  </div>
+
+  <!-- PERFIL -->
+  <div id="profileBox" style="display:none;">
+    <h2>Editar Perfil</h2>
+    <input type="text" id="profileName" placeholder="Nome">
+    <input type="text" id="profileAvatar" placeholder="URL do avatar">
+    <textarea id="profileBio" placeholder="Bio"></textarea>
+    <button onclick="saveProfile()">Salvar Perfil</button>
+  </div>
+
+  <!-- NOVO TÓPICO -->
+  <div id="newThreadBox" style="display:none;">
+    <h3>Criar Novo Tópico</h3>
+    <select id="threadCategory"></select>
+    <input type="text" id="threadTitle" placeholder="Título do tópico">
+    <textarea id="threadContent" placeholder="Conteúdo inicial"></textarea>
+    <button class="actionBtn" onclick="addThread()">Criar Tópico</button>
+  </div>
+
+  <!-- FORUM -->
+  <div id="forumView"></div>
+
+  <!-- MINI-JOGOS -->
+  <div id="gamesView" style="display:none;">
+    <h2>Mini-jogos</h2>
+    <button class="actionBtn" onclick="playClicker()">Clicker Game</button>
+    <button class="actionBtn" onclick="playMemory()">Memória</button>
+    <div id="gameArea"></div>
+  </div>
+
+</div>
+
+<script>
+// --- UTILITÁRIOS ---
+function getData(key){ return JSON.parse(localStorage.getItem(key)||'[]'); }
+function setData(key,value){ localStorage.setItem(key, JSON.stringify(value)); }
+
+// --- LOGIN ---
+function login(){
+  const username = document.getElementById('username').value.trim();
+  if(!username) return alert('Digite um nome de usuário!');
+  const password = document.getElementById('password').value;
+  localStorage.setItem('currentUser', username);
+  document.getElementById('loginBox').style.display='none';
+  document.getElementById('loginBtn').style.display='none';
+  document.getElementById('profileBtn').style.display='inline-block';
+  document.getElementById('logoutBtn').style.display='inline-block';
+  document.getElementById('newThreadBox').style.display='block';
+  document.getElementById('welcomeText').textContent = `Bem-vindo, ${username}!`;
+  loadProfile();
+  renderForum();
+}
+
+function logout(){
+  localStorage.removeItem('currentUser');
+  document.getElementById('loginBtn').style.display='inline-block';
+  document.getElementById('profileBtn').style.display='none';
+  document.getElementById('logoutBtn').style.display='none';
+  document.getElementById('newThreadBox').style.display='none';
+  document.getElementById('loginBox').style.display='block';
+  document.getElementById('welcomeText').textContent = "Bem-vindo, visitante!";
+}
+
+// --- PERFIL ---
+function showProfileBox(){
+  document.getElementById('profileBox').style.display='block';
+  loadProfile();
+}
+function saveProfile(){
+  const user = localStorage.getItem('currentUser');
+  const profile = {
+    name: document.getElementById('profileName').value,
+    avatar: document.getElementById('profileAvatar').value,
+    bio: document.getElementById('profileBio').value
+  };
+  let profiles = getData('profiles');
+  profiles = profiles.filter(p=>p.user !== user);
+  profiles.push({user, ...profile});
+  setData('profiles', profiles);
+  alert('Perfil salvo!');
+}
+function loadProfile(){
+  const user = localStorage.getItem('currentUser');
+  const profiles = getData('profiles');
+  const profile = profiles.find(p=>p.user===user);
+  if(profile){
+    document.getElementById('profileName').value = profile.name;
+    document.getElementById('profileAvatar').value = profile.avatar;
+    document.getElementById('profileBio').value = profile.bio;
+  }
+}
+
+// --- CATEGORIAS ---
+let categories = getData('categories');
+if(categories.length===0){
+  categories = ['Geral','Off-topic','Mini-jogos','Tutoriais'];
+  setData('categories', categories);
+}
+
+// --- TÓPICOS ---
+function addThread(){
+  const user = localStorage.getItem('currentUser') || 'Visitante';
+  const category = document.getElementById('threadCategory').value;
+  const title = document.getElementById('threadTitle').value;
+  const content = document.getElementById('threadContent').value;
+  if(!title||!content) return alert('Preencha título e conteúdo!');
+  let threads = getData('threads');
+  threads.push({id:Date.now(), user, category, title, posts:[{id:Date.now(), user, content}]});
+  setData('threads', threads);
+  document.getElementById('threadTitle').value='';
+  document.getElementById('threadContent').value='';
+  renderForum();
+}
+
+// --- RENDER FORUM ---
+function renderForum(){
+  const forum = document.getElementById('forumView');
+  forum.innerHTML='';
+  const threads = getData('threads');
+  categories.forEach(cat=>{
+    const catDiv = document.createElement('div');
+    catDiv.className='category';
+    catDiv.innerHTML=`<h2>${cat}</h2>`;
+    threads.filter(t=>t.category===cat).forEach(thread=>{
+      const tDiv = document.createElement('div');
+      tDiv.className='thread';
+      tDiv.innerHTML=`<strong>${thread.title}</strong> por ${thread.user}`;
+      thread.posts.forEach(post=>{
+        const pDiv = document.createElement('div');
+        pDiv.className='post';
+        pDiv.innerHTML=`<strong>${post.user}</strong>: ${post.content} 
+          <button class="editBtn" onclick="editPost(${thread.id},${post.id})">Editar</button>
+          <button class="deleteBtn" onclick="deletePost(${thread.id},${post.id})">Apagar</button>`;
+        tDiv.appendChild(pDiv);
+      });
+      const npDiv = document.createElement('div');
+      npDiv.id='newPostBox'+thread.id;
+      npDiv.innerHTML=`<textarea id="newPostContent${thread.id}" placeholder="Novo post"></textarea>
+        <button class="actionBtn" onclick="addPost(${thread.id})">Postar</button>`;
+      tDiv.appendChild(npDiv);
+      catDiv.appendChild(tDiv);
+    });
+    forum.appendChild(catDiv);
+  });
+  updateThreadCategories();
+}
+
+function addPost(threadId){
+  const user = localStorage.getItem('currentUser') || 'Visitante';
+  const content = document.getElementById('newPostContent'+threadId).value;
+  if(!content) return alert('Escreva algo!');
+  let threads = getData('threads');
+  const thread = threads.find(t=>t.id===threadId);
+  thread.posts.push({id:Date.now(), user, content});
+  setData('threads', threads);
+  document.getElementById('newPostContent'+threadId).value='';
+  renderForum();
+}
+
+function editPost(threadId, postId){
+  const threads = getData('threads');
+  const thread = threads.find(t=>t.id===threadId);
+  const post = thread.posts.find(p=>p.id===postId);
+  const newContent = prompt('Editar post:', post.content);
+  if(newContent!==null){
+    post.content=newContent;
+    setData('threads', threads);
+    renderForum();
+  }
+}
+
+function deletePost(threadId, postId){
+  let threads = getData('threads');
+  const thread = threads.find(t=>t.id===threadId);
+  thread.posts = thread.posts.filter(p=>p.id!==postId);
+  setData('threads', threads);
+  renderForum();
+}
+
+function updateThreadCategories(){
+  const sel = document.getElementById('threadCategory');
+  sel.innerHTML='';
+  categories.forEach(c=>{
+    const opt = document.createElement('option');
+    opt.value=c; opt.textContent=c;
+    sel.appendChild(opt);
+  });
+}
+
+// --- ABAS ---
+function showForum(){ document.getElementById('forumView').style.display='block'; document.getElementById('gamesView').style.display='none'; }
+function showGames(){ document.getElementById('forumView').style.display='none'; document.getElementById('gamesView').style.display='block'; }
+
+// --- MINI-JOGOS ---
+function playClicker(){
+  const area = document.getElementById('gameArea');
+  area.innerHTML=`<h3>Clicker Game</h3><p>Clique no botão para ganhar pontos!</p>
+  <button id="clickBtn">Clique!</button>
+  <p>Pontos: <span id="clickScore">0</span></p>`;
+  let score = 0;
+  document.getElementById('clickBtn').onclick = ()=>{ score++; document.getElementById('clickScore').textContent = score; };
+}
+
+function playMemory(){
+  const area = document.getElementById('gameArea');
+  const cards = ['🍎','🍌','🍇','🍉','🍎','🍌','🍇','🍉'];
+  let first=null, second=null;
+  area.innerHTML='<h3>Jogo da Memória</h3><div id="memBoard" style="display:grid;grid-template-columns:repeat(4,50px);gap:5px;"></div>';
+  const board = document.getElementById('memBoard');
+  cards.sort(()=>Math.random()-0.5);
+  cards.forEach((c,i)=>{
+    const btn = document.createElement('button');
+    btn.style.fontSize='24px';
+    btn.style.padding='10px';
+    btn.textContent='?';
+    btn.onclick = ()=>{
+      btn.textContent=c;
+      if(!first) first={btn,c};
+      else if(!second){ second={btn,c};
+        if(first.c===second.c){ first=null; second=null; }
+        else setTimeout(()=>{ first.btn.textContent='?'; second.btn.textContent='?'; first=null; second=null; },700);
+      }
+    };
+    board.appendChild(btn);
+  });
+}
+
+// --- INICIALIZAÇÃO ---
+renderForum();
+updateThreadCategories();
+</script>
+
+</body>
+</html>
